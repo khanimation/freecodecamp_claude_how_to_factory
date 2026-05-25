@@ -15,6 +15,7 @@ async function createInvoice(req, res) {
       customerEmail,
       amountCents: parseInt(amountCents, 10),
       dueDate: dueDate ? new Date(dueDate) : thirtyDaysFromNow(),
+      nextReminderAt: sevenDaysFromNow(),
     },
   });
 
@@ -47,7 +48,7 @@ async function markPaid(req, res) {
 
   const updated = await prisma.invoice.update({
     where: { id: req.params.id },
-    data: { status: 'paid', paidAt: new Date() },
+    data: { status: 'paid', paidAt: new Date(), nextReminderAt: null },
   });
 
   res.json(updated);
@@ -57,6 +58,10 @@ function thirtyDaysFromNow() {
   const d = new Date();
   d.setDate(d.getDate() + 30);
   return d;
+}
+
+function sevenDaysFromNow() {
+  return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 }
 
 module.exports = { createInvoice, getInvoice, listInvoices, markPaid };
