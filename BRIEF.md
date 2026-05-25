@@ -77,10 +77,10 @@ next_reminder_at  TIMESTAMPTZ  NULL
 
 ## Open Risks
 
-| Risk | Severity | Mitigation |
-|---|---|---|
-| Race condition under multiple instances | Medium | Use `UPDATE invoices SET next_reminder_at = NULL WHERE id = $1 AND next_reminder_at IS NOT NULL RETURNING *`; only the instance that claims the row sends the email |
-| SendGrid API key missing / invalid | High | Validate `SENDGRID_API_KEY` at startup; fail fast rather than silently dropping emails |
-| No retry on hard send failure | Medium | Failed sends currently leave `next_reminder_at` nulled — add a `last_reminder_error` column or keep it non-null on failure to allow the next poller cycle to retry |
-| Multi-tenant timing (future) | Low | `next_reminder_at` offset can be made per-tenant via a config table; no structural blocker |
-| Template ID misconfiguration | Low | Log a clear error if `SENDGRID_TEMPLATE_REMINDER` is the placeholder default `d-xxx…` |
+| Risk | Severity | Status | Mitigation |
+|---|---|---|---|
+| Race condition under multiple instances | Medium | ✅ Implemented | `UPDATE … WHERE next_reminder_at IS NOT NULL RETURNING id` — only the winning instance sends |
+| SendGrid API key missing / invalid | High | ✅ Implemented | App exits at startup if `SENDGRID_API_KEY` is unset |
+| No retry on hard send failure | Medium | ✅ Implemented | On failure, `next_reminder_at` is restored so the next poller tick retries |
+| Multi-tenant timing (future) | Low | Open | `next_reminder_at` offset can be made per-tenant via a config table; no structural blocker |
+| Template ID misconfiguration | Low | Open | Logged as a `Failed to send` error; see OPERATORS.md monitoring checklist |

@@ -1,39 +1,51 @@
 const { PrismaClient } = require('@prisma/client');
 const { sendReminderEmail } = require('../services/emailService');
 
-const UNPAID_THRESHOLD_DAYS = 7;
-
 async function run() {
   const prisma = new PrismaClient();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - UNPAID_THRESHOLD_DAYS);
+  const now = new Date();
 
-  // Find invoices unpaid for more than 7 days that haven't received a reminder yet
-  const overdueInvoices = await prisma.invoice.findMany({
+  const dueInvoices = await prisma.invoice.findMany({
     where: {
       status: 'unpaid',
-      createdAt: { lte: cutoff },
-      reminderLogs: { none: {} },
+      nextReminderAt: { lte: now },
     },
   });
 
-  if (overdueInvoices.length === 0) {
-    console.log('Invoice reminder job: no overdue invoices to remind.');
+  if (dueInvoices.length === 0) {
+    console.log('Invoice reminder job: no reminders due.');
     return;
   }
 
-  console.log(`Invoice reminder job: sending ${overdueInvoices.length} reminder(s).`);
+  console.log(`Invoice reminder job: processing ${dueInvoices.length} reminder(s).`);
 
-  for (const invoice of overdueInvoices) {
+  for (const invoice of dueInvoices) {
+    // Atomically claim the row — only one poller instance wins per invoice
+    const claimed = await prisma.$queryRaw`
+      UPDATE invoices
+      SET next_reminder_at = NULL
+      WHERE id = ${invoice.id} AND next_reminder_at IS NOT NULL
+      RETURNING id
+    `;
+
+    if (claimed.length === 0) continue;
+
+    // Re-check status: invoice may have been paid/cancelled since initial query
+    const current = await prisma.invoice.findUnique({ where: { id: invoice.id } });
+    if (!current || current.status !== 'unpaid') continue;
+
     try {
       await sendReminderEmail(invoice);
-
       await prisma.reminderLog.create({
         data: { invoiceId: invoice.id, emailTo: invoice.customerEmail },
       });
     } catch (err) {
-      // Log and continue — one failed send shouldn't abort the rest
       console.error(`Failed to send reminder for invoice ${invoice.id}:`, err.message);
+      // Restore so the next poller cycle retries
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { nextReminderAt: now },
+      });
     }
   }
 }

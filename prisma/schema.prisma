@@ -8,18 +8,20 @@ datasource db {
 }
 
 model Invoice {
-  id            String        @id @default(uuid())
-  customerName  String
-  customerEmail String
-  amountCents   Int
-  dueDate       DateTime
-  status        InvoiceStatus @default(unpaid)
-  paidAt        DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  customerName   String
+  customerEmail  String
+  amountCents    Int
+  dueDate        DateTime
+  status         InvoiceStatus @default(unpaid)
+  paidAt         DateTime?
+  nextReminderAt DateTime?     @map("next_reminder_at")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  reminderLogs  ReminderLog[]
+  reminderLogs   ReminderLog[]
 
+  @@index([status, nextReminderAt])
   @@map("invoices")
 }
 

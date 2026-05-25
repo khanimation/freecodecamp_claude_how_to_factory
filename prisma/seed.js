@@ -18,6 +18,8 @@ async function main() {
         dueDate: daysAgo(2),
         status: 'unpaid',
         createdAt: daysAgo(10),
+        // created_at + 7d is already past → reminder fires on next poller tick
+        nextReminderAt: daysAgo(3),
       },
       {
         customerName: 'Bob Smith',
@@ -26,6 +28,7 @@ async function main() {
         dueDate: daysAgo(5),
         status: 'unpaid',
         createdAt: daysAgo(8),
+        nextReminderAt: daysAgo(1),
       },
       {
         customerName: 'Carol White',
